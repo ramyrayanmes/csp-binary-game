@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Binary Game</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      background-color: #1e1e24;
+      color: #ffffff;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 24px;
+      min-height: 100vh;
+    }
+
+    /* Main Phone/App Container */
+    .app-frame {
+      width: 340px;
+      background-color: #46484d;
+      border-radius: 20px;
+      padding: 16px 10px 14px 10px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Black Game Screen */
+    .game-screen {
+      position: relative;
+      width: 315px;
+      height: 455px;
+      background-color: #000000;
+      overflow: hidden;
+      border-radius: 4px;
+    }
+
+    /* HUD: Score & Level */
+    .hud {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      text-align: right;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .hud div {
+      font-size: 22px;
+      font-weight: 500;
+      line-height: 1.25;
+      color: #ffffff;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+    }
+
+    /* Dynamic Binary Rows */
+    .binary-row {
+      position: absolute;
+      left: 4px;
+      display: flex;
+      align-items: center;
+      transition: top 0.8s ease, left 0.5s ease;
+    }
+
+    .bit-btn {
+      width: 26px;
+      height: 30px;
+      margin: 2px;
+      padding: 0;
+      border: none;
+      border-radius: 3px;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background-color 0.12s ease, transform 0.05s ease;
+    }
+
+    .bit-btn:active:not(.locked) {
+      transform: scale(0.94);
+    }
+
+    .bit-btn.locked {
+      cursor: default;
+    }
+
+    .bit-0 {
+      background-color: rgb(244, 141, 16);
+    }
+
+    .bit-1 {
+      background-color: rgb(174, 29, 81);
+    }
+
+    .dec-box {
+      width: 54px;
+      height: 30px;
+      margin: 2px 2px 2px 4px;
+      color: #ffffff;
+      border: 1px solid #999999;
+      border-radius: 3px;
+      font-size: 16px;
+      font-weight: bold;
+      text-align: center;
+      font-family: inherit;
+    }
+
+    .dec-label {
+      background-color: rgba(255, 255, 255, 0.25);
+      line-height: 28px;
+    }
+
+    .dec-input {
+      background-color: rgba(200, 255, 200, 0.45);
+      outline: none;
+    }
+
+    .dec-input:focus {
+      border-color: #88ff88;
+      background-color: rgba(200, 255, 200, 0.6);
+    }
+
+    /* Remove number input arrows */
+    .dec-input::-webkit-outer-spin-button,
+    .dec-input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .dec-input[type=number] {
+      -moz-appearance: textfield;
+    }
+
+    /* Bottom Power-of-2 Labels */
+    .pow2-bar {
+      position: absolute;
+      bottom: 4px;
+      left: 4px;
+      display: flex;
+    }
+
+    .pow2-cell {
+      width: 30px;
+      height: 22px;
+      text-align: center;
+      color: #ddffdd;
+      font-family: monospace;
+      font-size: 13px;
+      line-height: 22px;
+      border-right: 1px solid #999999;
+    }
+
+    /* Game Over Overlay */
+    .game-over-overlay {
+      position: absolute;
+      inset: 0;
+      background-color: rgba(0, 0, 0, 0.85);
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      z-index: 9999;
+      cursor: pointer;
+      padding: 20px;
+    }
+
+    .game-over-overlay.visible {
+      display: flex;
+    }
+
+    .game-over-title {
+      font-size: 36px;
+      font-weight: 800;
+      color: #ff4757;
+      letter-spacing: 2px;
+      margin-bottom: 10px;
+    }
+
+    .game-over-score {
+      font-size: 24px;
+      font-weight: 600;
+      color: #ffffff;
+      margin-bottom: 20px;
+    }
+
+    .game-over-hint {
+      font-size: 14px;
+      color: #aaaaaa;
+    }
+
+    /* Start Screen Overlay */
+    .start-overlay {
+      position: absolute;
+      inset: 0;
+      background-color: rgba(0, 0, 0, 0.9);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 10000;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .start-overlay h2 {
+      margin: 0 0 10px 0;
+      color: rgb(244, 141, 16);
+      font-size: 28px;
+    }
+
+    .start-overlay p {
+      color: #cccccc;
+      font-size: 14px;
+      margin-bottom: 24px;
+      line-height: 1.4;
+    }
+
+    /* Buttons */
+    .btn-primary {
+      background-color: #5b52d6;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      padding: 10px 24px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 12px;
+      transition: background-color 0.15s;
+    }
+
+    .btn-primary:hover {
+      background-color: #4a41c2;
+    }
+
+    /* Side Panels (Score Log & Notes) */
+    .side-panel {
+      width: 270px;
+      background-color: #2b2d35;
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .log-panel {
+      max-height: 530px;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #444752;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+
+    .panel-header h3 {
+      margin: 0;
+      font-size: 17px;
+      color: #ddffdd;
+    }
+
+    .best-badge {
+      font-size: 12px;
+      background-color: rgb(174, 29, 81);
+      padding: 3px 8px;
+      border-radius: 10px;
+      font-weight: bold;
+    }
+
+    .clear-notes-btn {
+      font-size: 12px;
+      background-color: #3e414d;
+      color: #cccccc;
+      border: 1px solid #555968;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.15s, color 0.15s;
+    }
+
+    .clear-notes-btn:hover {
+      background-color: #4d5160;
+      color: #ffffff;
+    }
+
+    .log-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      overflow-y: auto;
+      flex-grow: 1;
+    }
+
+    .log-empty {
+      color: #888c99;
+      font-size: 14px;
+      text-align: center;
+      padding: 30px 0;
+    }
+
+    .log-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background-color: #363942;
+      padding: 10px 12px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+
+    .log-item.top-score {
+      border-left: 4px solid rgb(244, 141, 16);
+    }
+
+    .log-meta {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .log-game-num {
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    .log-details {
+      font-size: 12px;
+      color: #a0a4b0;
+    }
+
+    .log-score {
+      font-size: 16px;
+      font-weight: bold;
+      color: #88ff88;
+    }
+
+    /* Notes Textarea */
+    .notes-textarea {
+      width: 100%;
+      background-color: #1e2026;
+      color: #f0f2f5;
+      border: 1px solid #444752;
+      border-radius: 8px;
+      padding: 10px;
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 14px;
+      line-height: 1.45;
+      resize: vertical;
+      outline: none;
+      user-select: text;
+    }
+
+    .notes-textarea:focus {
+      border-color: rgb(244, 141, 16);
+    }
+
+    .notes-textarea::placeholder {
+      color: #6c707d;
+    }
+  </style>
+</head>
+<body>
+	  <!-- Session Score Log Panel -->
+  <div class="side-panel log-panel">
+    <div class="panel-header">
+      <h3>Session Score Log</h3>
+      <span class="best-badge" id="bestScoreBadge">Best: 0</span>
+    </div>
+    <ul class="log-list" id="scoreLogList">
+      <li class="log-empty">No completed games yet.<br>Finish a round to log your score!</li>
+    </ul>
+
+  </div>
+  <!-- Main Game Frame -->
+  <div class="app-frame">
+    <div class="game-screen" id="gameScreen">
+      <!-- Start Screen -->
+      <div class="start-overlay" id="startOverlay">
+        <h2>BINARY GAME</h2>
+        <p>Toggle bits to match the decimal value, or type the decimal value of the binary row before the stack reaches the top!</p>
+        <button class="btn-primary" id="startBtn">Play Game</button>
+      </div>
+
+      <!-- Score & Level HUD -->
+      <div class="hud">
+        <div id="scoreDisplay">Score: 0</div>
+        <div id="levelDisplay">Level: 4</div>
+      </div>
+
+      <!-- Container for Active Rows -->
+      <div id="rowsContainer"></div>
+
+      <!-- Power of 2 Labels -->
+      <div class="pow2-bar" id="pow2Bar"></div>
+
+      <!-- Game Over Screen -->
+      <div class="game-over-overlay" id="gameOverOverlay">
+        <div class="game-over-title">GAME OVER</div>
+        <div class="game-over-score" id="finalScoreDisplay">Final Score: 0</div>
+        <div class="game-over-hint">Click anywhere here or press Reset to play again</div>
+      </div>
+    </div>
+
+    <button class="btn-primary" id="resetBtn">&#8635; Reset</button>
+  </div>
+
+
+	  <!-- Notes / Scratchpad Panel -->
+  <div class="side-panel notes-panel">
+    <div class="panel-header">
+      <h3>Notes</h3>
+      <button class="clear-notes-btn" id="clearNotesBtn">Clear</button>
+    </div>
+    <textarea 
+      id="notesArea" 
+      class="notes-textarea" 
+      rows="21" 
+      placeholder="Jot down bit values, quick math, or session notes here..."
+    ></textarea>
+  </div>
+
+
+  <script>
+    // Game State Variables
+    let rowList = {};
+    let rowIds = 0;
+    let score = 0;
+    let level = 4; // Number of active bits
+    let interval = 4000;
+    let timerId = null;
+    let numCorrectOnLevel = 0;
+    let GAMEOVER = false;
+
+    // Session Score History
+    let sessionScores = [];
+
+    // DOM Elements
+    const rowsContainer = document.getElementById("rowsContainer");
+    const scoreDisplay = document.getElementById("scoreDisplay");
+    const levelDisplay = document.getElementById("levelDisplay");
+    const gameOverOverlay = document.getElementById("gameOverOverlay");
+    const finalScoreDisplay = document.getElementById("finalScoreDisplay");
+    const startOverlay = document.getElementById("startOverlay");
+    const scoreLogList = document.getElementById("scoreLogList");
+    const bestScoreBadge = document.getElementById("bestScoreBadge");
+    const notesArea = document.getElementById("notesArea");
+
+    function randomNumber(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function makePow2Labels() {
+      const pow2Bar = document.getElementById("pow2Bar");
+      pow2Bar.innerHTML = "";
+      for (let i = 7; i >= 0; i--) {
+        const cell = document.createElement("div");
+        cell.className = "pow2-cell";
+        cell.textContent = Math.pow(2, i);
+        pow2Bar.appendChild(cell);
+      }
+    }
+
+    function reset() {
+      clearTimeout(timerId);
+      GAMEOVER = false;
+      gameOverOverlay.classList.remove("visible");
+      rowsContainer.innerHTML = "";
+      rowList = {};
+      interval = 4000;
+      score = 0;
+      level = 4;
+      numCorrectOnLevel = 0;
+
+      addRow(level);
+      addRow(level);
+      addRow(level);
+      go();
+    }
+
+    function go() {
+      clearTimeout(timerId);
+      timerId = setTimeout(function () {
+        if (!GAMEOVER) {
+          addRow(level);
+          if (!GAMEOVER) {
+            go();
+          }
+        }
+      }, interval);
+    }
+
+    function update() {
+      if (GAMEOVER) return;
+
+      const numRemoved = removeAllCorrect();
+      if (numRemoved > 0 && Object.keys(rowList).length === 0) {
+        addRow(level);
+      }
+
+      // Position rows from bottom (y = 390) upward
+      let nextY = 390;
+      for (const id in rowList) {
+        rowList[id].element.style.top = nextY + "px";
+        nextY -= 35;
+      }
+
+      updateScore();
+
+      // Trigger Game Over if 10 or more rows stack up
+      if (Object.keys(rowList).length >= 10 && !GAMEOVER) {
+        triggerGameOver();
+      }
+    }
+
+    function triggerGameOver() {
+      GAMEOVER = true;
+      clearTimeout(timerId);
+      finalScoreDisplay.textContent = "Final Score: " + score;
+      gameOverOverlay.classList.add("visible");
+      logSessionScore(score, level);
+    }
+
+    function logSessionScore(finalScore, finalLevel) {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+      sessionScores.unshift({
+        gameNumber: sessionScores.length + 1,
+        score: finalScore,
+        level: finalLevel,
+        time: timeStr
+      });
+
+      renderScoreLog();
+    }
+
+    function renderScoreLog() {
+      const highScore = Math.max(...sessionScores.map(entry => entry.score));
+      bestScoreBadge.textContent = "Best: " + highScore;
+
+      scoreLogList.innerHTML = "";
+      sessionScores.forEach(entry => {
+        const li = document.createElement("li");
+        li.className = "log-item" + (entry.score === highScore && highScore > 0 ? " top-score" : "");
+        li.innerHTML = `
+          <div class="log-meta">
+            <span class="log-game-num">Game #${entry.gameNumber}</span>
+            <span class="log-details">Level ${entry.level} &bull; ${entry.time}</span>
+          </div>
+          <div class="log-score">${entry.score}</div>
+        `;
+        scoreLogList.appendChild(li);
+      });
+    }
+
+    function updateScore() {
+      scoreDisplay.textContent = "Score: " + score;
+
+      if (numCorrectOnLevel >= 10) {
+        level++;
+        level = Math.min(level, 8);
+        numCorrectOnLevel = 0;
+      }
+
+      levelDisplay.textContent = "Level: " + level;
+
+      interval = level * 1000;
+      if (randomNumber(0, 100) < 20) {
+        interval = level * 100;
+      }
+    }
+
+    function removeAllCorrect() {
+      let count = 0;
+      for (const id in rowList) {
+        if (rowList[id].isCorrect()) {
+          score += level * 10;
+          numCorrectOnLevel++;
+
+          const rowEl = rowList[id].element;
+          rowEl.style.left = "-500px";
+          setTimeout(() => {
+            if (rowEl.parentNode) {
+              rowEl.parentNode.removeChild(rowEl);
+            }
+          }, 500);
+
+          delete rowList[id];
+          count++;
+        }
+      }
+      return count;
+    }
+
+    function addRow(numBits) {
+      const newId = "BinaryRow" + rowIds;
+      rowIds++;
+      const row = makeRowWithId(newId, numBits);
+      rowList[newId] = row;
+      update();
+    }
+
+    function randomBinString(numBits) {
+      const arr = [0, 0, 0, 0, 0, 0, 0, 0];
+      for (let i = 0; i < 8; i++) {
+        if (i >= 8 - numBits) {
+          arr[i] = randomNumber(0, 1);
+        }
+      }
+      // Prevent spawning an all-zero row for dec2bin problems
+      if (arr.every(bit => bit === 0)) {
+        arr[7] = 1;
+      }
+      return arr;
+    }
+
+    function makeRowWithId(htmlID, numBits) {
+      const binRow = {
+        id: htmlID,
+        binString: randomBinString(numBits),
+        problemType: randomNumber(0, 10) < 6 ? "bin2dec" : "dec2bin",
+        targetDec: 0,
+        buttons: [],
+        inputEl: null,
+        element: null
+      };
+
+      const rowEl = document.createElement("div");
+      rowEl.id = htmlID;
+      rowEl.className = "binary-row";
+      rowEl.style.top = "40px";
+      binRow.element = rowEl;
+
+      if (binRow.problemType === "bin2dec") {
+        binRow.binString = [0, 0, 0, 0, 0, 0, 0, 0];
+        binRow.targetDec = randomNumber(1, Math.pow(2, level) - 1);
+      }
+
+      // Create 8 Bit Buttons
+      for (let i = 0; i < 8; i++) {
+        const btn = document.createElement("button");
+        btn.className = "bit-btn bit-0" + (binRow.problemType === "dec2bin" ? " locked" : "");
+        btn.textContent = binRow.binString[i];
+
+        btn.addEventListener("click", function () {
+          if (GAMEOVER || binRow.problemType === "dec2bin") return;
+          binRow.binString[i] = (binRow.binString[i] + 1) % 2;
+          binRow.updateButtonText();
+          update();
+        });
+
+        binRow.buttons.push(btn);
+        rowEl.appendChild(btn);
+      }
+
+      // Create Decimal Box (Label or Input)
+      if (binRow.problemType === "bin2dec") {
+        const label = document.createElement("div");
+        label.className = "dec-box dec-label";
+        label.textContent = binRow.targetDec;
+        rowEl.appendChild(label);
+      } else {
+        const input = document.createElement("input");
+        input.type = "number";
+        input.className = "dec-box dec-input";
+        input.addEventListener("input", function () {
+          if (!GAMEOVER) update();
+        });
+        binRow.inputEl = input;
+        rowEl.appendChild(input);
+      }
+
+      binRow.updateButtonText = function () {
+        for (let i = 0; i < 8; i++) {
+          const val = this.binString[i];
+          this.buttons[i].textContent = val;
+          this.buttons[i].classList.toggle("bit-0", val === 0);
+          this.buttons[i].classList.toggle("bit-1", val === 1);
+        }
+      };
+
+      binRow.isCorrect = function () {
+        const binNum = parseInt(this.binString.join(""), 2);
+        if (this.problemType === "bin2dec") {
+          return binNum === this.targetDec;
+        } else {
+          const typedVal = parseInt(this.inputEl.value, 10);
+          return !isNaN(typedVal) && binNum === typedVal;
+        }
+      };
+
+      binRow.updateButtonText();
+      rowsContainer.appendChild(rowEl);
+      return binRow;
+    }
+
+    // Event Listeners
+    document.getElementById("startBtn").addEventListener("click", function () {
+      startOverlay.style.display = "none";
+      makePow2Labels();
+      reset();
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", function () {
+      startOverlay.style.display = "none";
+      makePow2Labels();
+      reset();
+    });
+
+    gameOverOverlay.addEventListener("click", function () {
+      reset();
+    });
+
+    document.getElementById("clearNotesBtn").addEventListener("click", function () {
+      notesArea.value = "";
+      notesArea.focus();
+    });
+
+    // Initialize labels on load
+    makePow2Labels();
+  </script>
+</body>
+</html>
